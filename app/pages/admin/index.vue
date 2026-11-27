@@ -346,7 +346,7 @@ async function logout() {
             @change="onFileChange"
           >
           <span class="block text-xs text-gray-500 font-normal leading-snug">
-            Candidate-pair data. Required columns: star_a, star_b, angle, tbt_a [Myr], tbt_b [Myr], tbt_diff [Myr], gaia_id_a, gaia_id_b, dist_a_pc, dist_b_pc, x_ref_a, y_ref_a, x_ref_b, y_ref_b, pm_x_a, pm_y_a, pm_x_b, pm_y_b, g_bp_a, g_bp_b, g_rp_a, g_rp_b, v_a, v_b, v_ratio, Criteria_Score, Tier.
+            Candidate-pair data. Required columns: star_a, star_b, angle, tbt_a [Myr], tbt_b [Myr], tbt_diff [Myr], source_id_a, source_id_b, dist_a_pc, dist_b_pc, x_ref_a, y_ref_a, x_ref_b, y_ref_b, pm_x_a, pm_y_a, pm_x_b, pm_y_b, g_bp_a, g_bp_b, g_rp_a, g_rp_b, v_a, v_b, v_ratio, Criteria_Score, Tier.
           </span>
           <span class="block text-xs text-gray-500 font-normal">
             Selected: {{ selectedFileName }}

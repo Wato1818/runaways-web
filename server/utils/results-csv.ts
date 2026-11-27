@@ -1,5 +1,6 @@
+import type { ResultRow } from '~~/shared/schemas/clusters'
 import { parse } from 'csv-parse/sync'
-import { resultRowSchema, type ResultRow } from '~~/shared/schemas/clusters'
+import { resultRowSchema } from '~~/shared/schemas/clusters'
 
 export interface CsvRowError {
   row: number
@@ -20,8 +21,8 @@ const REQUIRED_FIELDS = [
   'tbtA',
   'tbtB',
   'tbtDiff',
-  'gaiaIdA',
-  'gaiaIdB',
+  'sourceIdA',
+  'sourceIdB',
   'distAPc',
   'distBPc',
   'xRefA',
@@ -52,8 +53,10 @@ const HEADER_ALIASES: Record<string, ResultField> = {
   tbt_a: 'tbtA',
   tbt_b: 'tbtB',
   tbt_diff: 'tbtDiff',
-  gaia_id_a: 'gaiaIdA',
-  gaia_id_b: 'gaiaIdB',
+  source_id_a: 'sourceIdA',
+  source_id_b: 'sourceIdB',
+  gaia_id_a: 'sourceIdA',
+  gaia_id_b: 'sourceIdB',
   dist_a_pc: 'distAPc',
   dist_b_pc: 'distBPc',
   x_ref_a: 'xRefA',

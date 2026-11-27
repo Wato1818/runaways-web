@@ -80,8 +80,8 @@ function downloadCsv() {
     'tbt_a [Myr]',
     'tbt_b [Myr]',
     'tbt_diff [Myr]',
-    'gaia_id_a',
-    'gaia_id_b',
+    'source_id_a',
+    'source_id_b',
     'dist_a_pc',
     'dist_b_pc',
     'x_ref_a',
@@ -110,8 +110,8 @@ function downloadCsv() {
     row.tbtA,
     row.tbtB,
     row.tbtDiff,
-    row.gaiaIdA,
-    row.gaiaIdB,
+    row.sourceIdA,
+    row.sourceIdB,
     row.distAPc,
     row.distBPc,
     row.xRefA,
@@ -212,12 +212,12 @@ const columns: ColumnDef<ClusterResult>[] = [
     cell: info => formatSmall(info.getValue<number>())
   },
   {
-    accessorKey: 'gaiaIdA',
-    header: 'Gaia ID A'
+    accessorKey: 'sourceIdA',
+    header: 'Source ID A'
   },
   {
-    accessorKey: 'gaiaIdB',
-    header: 'Gaia ID B'
+    accessorKey: 'sourceIdB',
+    header: 'Source ID B'
   },
   {
     accessorKey: 'distAPc',
@@ -325,8 +325,8 @@ const table = useTemplateRef<Table<ClusterResult>>('table')
 const columnVisibility = ref<VisibilityState>({
   tbtA: false,
   tbtB: false,
-  gaiaIdA: false,
-  gaiaIdB: false,
+  sourceIdA: false,
+  sourceIdB: false,
   distAPc: false,
   distBPc: false,
   xRefA: false,
