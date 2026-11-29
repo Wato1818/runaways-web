@@ -73,8 +73,23 @@ export const clusterImages = pgTable('cluster_images', {
   label: text().notNull(),
   mimeType: text().notNull(),
   sizeBytes: integer().notNull(),
+  category: text({ enum: ['cluster', 'corespray'] }).notNull().default('cluster'),
   sortOrder: integer().notNull().default(0),
   ...timestamps
 }, t => [
-  index('cluster_images_cluster_idx').on(t.clusterId)
+  index('cluster_images_cluster_idx').on(t.clusterId),
+  index('cluster_images_category_order_idx').on(t.clusterId, t.category, t.sortOrder)
+])
+
+export const clusterCatalog = pgTable('cluster_catalog', {
+  id: uuid().defaultRandom().primaryKey(),
+  catalogId: integer('catalog_id').notNull().unique(),
+  name: text().notNull(),
+  allNames: text('all_names'),
+  normalizedName: text('normalized_name').notNull(),
+  normalizedAliases: text('normalized_aliases').array().notNull().default(sql`'{}'::text[]`),
+  data: jsonb().$type<Record<string, string | null>>().notNull(),
+  ...timestamps
+}, t => [
+  index('cluster_catalog_normalized_name_idx').on(t.normalizedName)
 ])

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ClusterImage, ClusterSummary, UploadResult } from '~~/shared/types/clusters'
+import type { ClusterImage, ClusterImageCategory, ClusterSummary, UploadResult } from '~~/shared/types/clusters'
 import { prettyImageLabel } from '~~/shared/utils/image-labels'
 
 definePageMeta({
@@ -25,14 +25,29 @@ const pendingDelete = ref<ClusterSummary | null>(null)
 const imageClusterId = ref<string>()
 const imageUploads = ref<{ file: File, label: string }[]>([])
 const imageInput = ref<HTMLInputElement | null>(null)
+const imageCategory = ref<ClusterImageCategory>('cluster')
 const imageUploading = ref(false)
 const importingImages = ref(false)
+const reorderingImages = ref(false)
+const dragImageId = ref<string>()
 const imageMessage = ref('')
 const imageIsError = ref(false)
+
+const imageCategoryOptions = [
+  { label: 'Cluster plots', value: 'cluster' },
+  { label: 'CoreSpray plots', value: 'corespray' }
+]
+
+const catalogFile = ref<File | null>(null)
+const catalogInput = ref<HTMLInputElement | null>(null)
+const importingCatalog = ref(false)
+const catalogMessage = ref('')
+const catalogIsError = ref(false)
 
 const canUpload = computed(() => Boolean(name.value.trim()) && Boolean(file.value))
 const selectedFileName = computed(() => file.value?.name ?? 'No file selected')
 const selectedIsochroneFileName = computed(() => isochroneFile.value?.name ?? 'No file selected')
+const selectedCatalogFileName = computed(() => catalogFile.value?.name ?? 'No file selected')
 
 const clusterOptions = computed(() =>
   (clusters.value ?? []).map(cluster => ({
@@ -54,6 +69,17 @@ const { data: clusterImages, pending: imagesPending, refresh: refreshImages } = 
     : Promise.resolve([] as ClusterImage[]),
   { watch: [imageClusterId] }
 )
+
+function categoryImages(category: ClusterImageCategory) {
+  return (clusterImages.value ?? [])
+    .filter(image => image.category === category)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+}
+
+const imageGroups = computed(() => [
+  { category: 'cluster' as const, label: 'Cluster plots', images: categoryImages('cluster') },
+  { category: 'corespray' as const, label: 'CoreSpray plots', images: categoryImages('corespray') }
+])
 
 watch([name, file], () => {
   if (isError.value) {
@@ -83,6 +109,11 @@ function onImagesChange(event: Event) {
   }))
 }
 
+function onCatalogFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  catalogFile.value = input.files?.[0] ?? null
+}
+
 function removeImageUpload(index: number) {
   imageUploads.value.splice(index, 1)
 }
@@ -101,6 +132,7 @@ async function uploadImages() {
       const form = new FormData()
       form.append('file', item.file)
       form.append('label', item.label)
+      form.append('category', imageCategory.value)
 
       await $fetch(`/api/admin/clusters/${imageClusterId.value}/images`, {
         method: 'POST',
@@ -155,6 +187,151 @@ async function importImages() {
   finally {
     importingImages.value = false
   }
+}
+
+async function importCatalog() {
+  if (!catalogFile.value) {
+    return
+  }
+
+  importingCatalog.value = true
+  catalogIsError.value = false
+  catalogMessage.value = ''
+
+  try {
+    const form = new FormData()
+    form.append('file', catalogFile.value)
+
+    const result = await $fetch<{ imported: number }>('/api/admin/cluster-catalog/import', {
+      method: 'POST',
+      body: form
+    })
+
+    catalogMessage.value = `Imported ${result.imported} cluster catalog rows.`
+    catalogFile.value = null
+
+    if (catalogInput.value) {
+      catalogInput.value.value = ''
+    }
+  }
+  catch (error) {
+    catalogIsError.value = true
+    catalogMessage.value = error instanceof Error ? error.message : 'Catalog import failed.'
+  }
+  finally {
+    importingCatalog.value = false
+  }
+}
+
+async function persistImageOrder(category: ClusterImageCategory, ordered: ClusterImage[]) {
+  const previous = clusterImages.value ?? []
+  const orderById = new Map(ordered.map((image, index) => [image.id, index]))
+
+  clusterImages.value = previous
+    .map(image => image.category === category
+      ? { ...image, sortOrder: orderById.get(image.id) ?? image.sortOrder }
+      : image)
+    .sort((a, b) => a.category.localeCompare(b.category) || a.sortOrder - b.sortOrder)
+
+  reorderingImages.value = true
+  imageIsError.value = false
+  imageMessage.value = ''
+
+  try {
+    await $fetch(`/api/admin/clusters/${imageClusterId.value}/images/reorder`, {
+      method: 'PATCH',
+      body: {
+        category,
+        imageIds: ordered.map(image => image.id)
+      }
+    })
+  }
+  catch (error) {
+    clusterImages.value = previous
+    imageIsError.value = true
+    imageMessage.value = error instanceof Error ? error.message : 'Could not reorder images.'
+  }
+  finally {
+    reorderingImages.value = false
+  }
+}
+
+function moveImage(image: ClusterImage, direction: -1 | 1) {
+  const ordered = categoryImages(image.category)
+  const index = ordered.findIndex(item => item.id === image.id)
+  const target = index + direction
+
+  if (index < 0 || target < 0 || target >= ordered.length) {
+    return
+  }
+
+  const next = [...ordered]
+  const [moved] = next.splice(index, 1)
+  if (!moved) {
+    return
+  }
+
+  next.splice(target, 0, moved)
+  void persistImageOrder(image.category, next)
+}
+
+function onImageDragStart(event: DragEvent, image: ClusterImage) {
+  dragImageId.value = image.id
+
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', image.id)
+  }
+}
+
+function onImageDragOver(event: DragEvent, image: ClusterImage) {
+  const source = (clusterImages.value ?? []).find(item => item.id === dragImageId.value)
+
+  if (!source || source.id === image.id || source.category !== image.category) {
+    return
+  }
+
+  event.preventDefault()
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move'
+  }
+}
+
+function onImageDrop(event: DragEvent, target: ClusterImage) {
+  event.preventDefault()
+
+  const sourceId = dragImageId.value
+  dragImageId.value = undefined
+
+  if (!sourceId || sourceId === target.id) {
+    return
+  }
+
+  const source = (clusterImages.value ?? []).find(image => image.id === sourceId)
+  if (!source || source.category !== target.category) {
+    return
+  }
+
+  const ordered = categoryImages(target.category)
+  const from = ordered.findIndex(image => image.id === sourceId)
+  const to = ordered.findIndex(image => image.id === target.id)
+
+  if (from < 0 || to < 0) {
+    return
+  }
+
+  const next = [...ordered]
+  const [moved] = next.splice(from, 1)
+  if (!moved) {
+    return
+  }
+
+  next.splice(to, 0, moved)
+  void persistImageOrder(target.category, next)
+}
+
+function onImageDragEnd() {
+  dragImageId.value = undefined
 }
 
 async function deleteImage(image: ClusterImage) {
@@ -396,6 +573,44 @@ async function logout() {
       </ul>
     </section>
 
+    <section class="border border-gray-200 rounded-xl p-6 space-y-4 dark:border-gray-800">
+      <div class="space-y-1">
+        <h2 class="text-lg font-semibold">
+          Cluster catalog
+        </h2>
+        <p class="text-sm text-gray-500">
+          Import clusters_data.csv (one row per cluster) to show catalog parameters for the selected cluster.
+        </p>
+      </div>
+
+      <label class="text-sm font-medium space-y-1">
+        <span>Catalog CSV</span>
+        <input
+          ref="catalogInput"
+          type="file"
+          accept=".csv,text/csv"
+          class="block w-full text-sm text-gray-500 file:mr-4 file:border-0 file:rounded-md file:bg-gray-100 file:px-4 file:py-2 file:text-sm file:font-medium dark:file:bg-gray-800 hover:file:bg-gray-200 dark:hover:file:bg-gray-700"
+          @change="onCatalogFileChange"
+        >
+        <span class="block text-xs text-gray-500 font-normal">
+          Selected: {{ selectedCatalogFileName }}
+        </span>
+      </label>
+
+      <div>
+        <NButton
+          label="Import catalog"
+          :loading="importingCatalog"
+          :disabled="!catalogFile || importingCatalog"
+          @click="importCatalog"
+        />
+      </div>
+
+      <p v-if="catalogMessage" class="text-sm" :class="catalogIsError ? 'text-red-600' : 'text-green-600'">
+        {{ catalogMessage }}
+      </p>
+    </section>
+
     <section class="space-y-4">
       <h2 class="text-lg font-semibold">
         Clusters
@@ -454,17 +669,26 @@ async function logout() {
       </div>
 
       <div class="border border-gray-200 rounded-xl p-4 space-y-4 dark:border-gray-800">
-        <label class="text-sm font-medium space-y-1">
-          <span>Upload images</span>
-          <input
-            ref="imageInput"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            class="block w-full text-sm text-gray-500 file:mr-4 file:border-0 file:rounded-md file:bg-gray-100 file:px-4 file:py-2 file:text-sm file:font-medium dark:file:bg-gray-800 hover:file:bg-gray-200 dark:hover:file:bg-gray-700"
-            @change="onImagesChange"
-          >
-        </label>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="min-w-48 flex-1 text-sm font-medium space-y-1">
+            <span>Upload images</span>
+            <input
+              ref="imageInput"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              class="block w-full text-sm text-gray-500 file:mr-4 file:border-0 file:rounded-md file:bg-gray-100 file:px-4 file:py-2 file:text-sm file:font-medium dark:file:bg-gray-800 hover:file:bg-gray-200 dark:hover:file:bg-gray-700"
+              @change="onImagesChange"
+            >
+          </label>
+          <label class="text-sm font-medium space-y-1">
+            <span>Plot type</span>
+            <NSelect
+              v-model="imageCategory" :items="imageCategoryOptions" label-key="label" value-key="value"
+              class="min-w-44"
+            />
+          </label>
+        </div>
 
         <div v-if="imageUploads.length" class="space-y-2">
           <div
@@ -495,31 +719,79 @@ async function logout() {
       <p v-if="imagesPending" class="text-sm text-gray-500">
         Loading images…
       </p>
-      <p v-else-if="!clusterImages?.length" class="text-sm text-gray-500">
-        No images for this cluster yet.
-      </p>
-      <div v-else class="grid gap-4 lg:grid-cols-3 sm:grid-cols-2">
-        <div
-          v-for="image in clusterImages"
-          :key="image.id"
-          class="overflow-hidden border border-gray-200 rounded-xl dark:border-gray-800"
-        >
-          <img
-            :src="image.url"
-            :alt="image.label"
-            loading="lazy"
-            class="h-40 w-full bg-gray-50 object-contain dark:bg-gray-950"
-          >
-          <div class="flex items-center justify-between gap-2 p-3">
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium">
-                {{ image.label }}
-              </p>
-              <p class="truncate text-xs text-gray-500">
-                {{ image.originalName }}
-              </p>
+      <div v-else class="space-y-8">
+        <div v-for="group in imageGroups" :key="group.category" class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold">
+              {{ group.label }}
+            </h3>
+            <span class="text-xs text-gray-500">
+              {{ group.images.length }} {{ group.images.length === 1 ? 'image' : 'images' }}
+            </span>
+          </div>
+
+          <p v-if="!group.images.length" class="text-sm text-gray-500">
+            No {{ group.label.toLowerCase() }} uploaded yet.
+          </p>
+          <div v-else class="grid gap-4 lg:grid-cols-3 sm:grid-cols-2">
+            <div
+              v-for="(image, index) in group.images"
+              :key="image.id"
+              draggable="true"
+              class="overflow-hidden border border-gray-200 rounded-xl transition dark:border-gray-800"
+              :class="dragImageId === image.id ? 'opacity-40' : ''"
+              @dragstart="onImageDragStart($event, image)"
+              @dragover="onImageDragOver($event, image)"
+              @drop="onImageDrop($event, image)"
+              @dragend="onImageDragEnd"
+            >
+              <div class="relative">
+                <img
+                  :src="image.url"
+                  :alt="image.label"
+                  loading="lazy"
+                  class="h-40 w-full bg-gray-50 object-contain dark:bg-gray-950"
+                >
+                <span
+                  class="absolute left-2 top-2 h-7 w-7 flex cursor-grab items-center justify-center rounded-full bg-white/90 text-gray-700 shadow"
+                  title="Drag to reorder"
+                  aria-hidden="true"
+                >
+                  ⠿
+                </span>
+                <div class="absolute right-2 top-2 flex gap-1">
+                  <button
+                    type="button"
+                    class="h-7 w-7 flex items-center justify-center rounded-full bg-white/90 text-sm text-gray-900 shadow disabled:opacity-40"
+                    :disabled="index === 0 || reorderingImages"
+                    aria-label="Move image earlier"
+                    @click="moveImage(image, -1)"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    class="h-7 w-7 flex items-center justify-center rounded-full bg-white/90 text-sm text-gray-900 shadow disabled:opacity-40"
+                    :disabled="index === group.images.length - 1 || reorderingImages"
+                    aria-label="Move image later"
+                    @click="moveImage(image, 1)"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 p-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium">
+                    {{ image.label }}
+                  </p>
+                  <p class="truncate text-xs text-gray-500">
+                    {{ image.originalName }}
+                  </p>
+                </div>
+                <NButton btn="ghost-red" label="Delete" @click="deleteImage(image)" />
+              </div>
             </div>
-            <NButton btn="ghost-red" label="Delete" @click="deleteImage(image)" />
           </div>
         </div>
       </div>

@@ -4,7 +4,10 @@ const KNOWN_LABELS: [RegExp, string][] = [
   [/^cmd\s*first\s*cut/i, 'CMD Selection'],
   [/^cs\s*functions/i, 'Criteria Score Functions'],
   [/^cs\s*distribution/i, 'Criteria Score Distribution'],
-  [/^escapers/i, 'Escapers Kinematic Distribution']
+  [/^escapers/i, 'Escapers Kinematic Distribution'],
+  [/^angle\s*vs\s*v.*corespray/i, 'Angle vs Velocity'],
+  [/^v\s*distribution.*corespray/i, 'Velocity Distribution'],
+  [/^angle.*corespray/i, 'Angle Distribution']
 ]
 
 const KNOWN_ORDER: [RegExp, number][] = [
@@ -13,8 +16,15 @@ const KNOWN_ORDER: [RegExp, number][] = [
   [/^cmd\s*first\s*cut/i, 30],
   [/^cs\s*functions/i, 40],
   [/^cs\s*distribution/i, 50],
-  [/^escapers/i, 60]
+  [/^escapers/i, 60],
+  [/^v\s*distribution.*corespray/i, 70],
+  [/^angle\s*vs\s*v.*corespray/i, 80],
+  [/^angle.*corespray/i, 90]
 ]
+
+export function imageCategoryFor(filename: string): 'cluster' | 'corespray' {
+  return /core[-_\s]?spray/i.test(filename) ? 'corespray' : 'cluster'
+}
 
 export function prettyImageLabel(filename: string): string {
   const base = filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')

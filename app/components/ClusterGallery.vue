@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import type { ClusterImage } from '~~/shared/types/clusters'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   images: ClusterImage[]
   clusterName: string
-}>()
+  title?: string
+  description?: string
+}>(), {
+  title: 'Cluster plots',
+  description: undefined
+})
 
 const lightboxIndex = ref<number | null>(null)
 
@@ -65,10 +70,10 @@ onKeyStroke('ArrowRight', () => {
     <div class="flex flex-wrap items-end justify-between gap-2">
       <div class="space-y-1">
         <h2 class="text-lg font-semibold">
-          Cluster plots
+          {{ title }}
         </h2>
         <p class="text-sm text-gray-500">
-          Summary figures generated for {{ clusterName }}.
+          {{ description ?? `Summary figures generated for ${clusterName}.` }}
         </p>
       </div>
       <p v-if="images.length" class="text-sm text-gray-500">
@@ -83,12 +88,12 @@ onKeyStroke('ArrowRight', () => {
       No plots available for this cluster yet.
     </div>
 
-    <div v-else class="columns-1 gap-4 sm:columns-2 xl:columns-3">
+    <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <button
         v-for="(image, index) in images"
         :key="image.id"
         type="button"
-        class="group mb-4 block w-full break-inside-avoid overflow-hidden border border-gray-200 rounded-xl bg-white text-left shadow-sm transition dark:border-gray-800 hover:border-gray-300 dark:bg-gray-900 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:border-gray-700"
+        class="group block w-full overflow-hidden border border-gray-200 rounded-xl bg-white text-left shadow-sm transition dark:border-gray-800 hover:border-gray-300 dark:bg-gray-900 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:border-gray-700"
         @click="openImage(index)"
       >
         <div class="relative overflow-hidden bg-gray-50 dark:bg-gray-950">
@@ -96,7 +101,7 @@ onKeyStroke('ArrowRight', () => {
             :src="image.url"
             :alt="image.label"
             loading="lazy"
-            class="h-auto w-full object-contain"
+            class="aspect-[16/10] w-full object-contain"
           >
           <span class="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/10">
             <span class="h-9 w-9 flex items-center justify-center rounded-full bg-white/90 text-gray-900 opacity-0 shadow transition group-hover:opacity-100">

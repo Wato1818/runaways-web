@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ColumnDef, Table, VisibilityState } from '@tanstack/vue-table'
-import type { ClusterImage, ClusterResult, ClusterSummary, IsochronePoint } from '~~/shared/types/clusters'
+import type { ClusterCatalogEntry, ClusterImage, ClusterResult, ClusterSummary, IsochronePoint } from '~~/shared/types/clusters'
 import { h } from 'vue'
 
 const { user, loggedIn, fetch: refreshSession } = useUserSession()
@@ -48,6 +48,49 @@ const { data: images, pending: imagesPending } = await useAsyncData(
     ? $fetch<ClusterImage[]>(`/api/clusters/${selectedClusterId.value}/images`)
     : Promise.resolve([] as ClusterImage[]),
   { watch: [selectedClusterId] }
+)
+
+const { data: catalogMetadata } = await useAsyncData(
+  'cluster-metadata',
+  () => selectedClusterId.value
+    ? $fetch<ClusterCatalogEntry | null>(`/api/clusters/${selectedClusterId.value}/metadata`)
+    : Promise.resolve(null),
+  { watch: [selectedClusterId] }
+)
+
+function catalogNumber(key: string) {
+  const raw = catalogMetadata.value?.data?.[key]
+
+  if (raw === null || raw === undefined || raw === '') {
+    return null
+  }
+
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : null
+}
+
+const clusterDistancePc = computed(() => {
+  const value = catalogNumber('dist84')
+  return value !== null && value > 0 ? value : null
+})
+
+const clusterTidalRadiusPc = computed(() => {
+  const catalogRadius = catalogNumber('rtpc')
+
+  if (catalogRadius !== null && catalogRadius > 0) {
+    return catalogRadius
+  }
+
+  const storedRadius = selectedCluster.value?.tidalRadiusPc
+  return typeof storedRadius === 'number' && storedRadius > 0 ? storedRadius : null
+})
+
+const clusterPlotImages = computed(() =>
+  (images.value ?? []).filter(image => image.category === 'cluster')
+)
+
+const coresprayPlotImages = computed(() =>
+  (images.value ?? []).filter(image => image.category === 'corespray')
 )
 
 const pagination = ref({ pageIndex: 0, pageSize: 10 })
@@ -393,12 +436,25 @@ async function logout() {
         class="max-w-xs"
       />
 
-      <div v-if="imagesPending" class="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-900" />
-      <ClusterGallery
-        v-else-if="selectedCluster"
-        :images="images ?? []"
+      <ClusterMetadata
+        v-if="selectedCluster"
+        :metadata="catalogMetadata ?? null"
         :cluster-name="selectedCluster.name"
       />
+
+      <div v-if="imagesPending" class="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-900" />
+      <template v-else-if="selectedCluster">
+        <ClusterGallery
+          :images="clusterPlotImages"
+          :cluster-name="selectedCluster.name"
+        />
+        <ClusterGallery
+          :images="coresprayPlotImages"
+          :cluster-name="selectedCluster.name"
+          title="CoreSpray plots"
+          description="CoreSpray simulation figures for this cluster."
+        />
+      </template>
 
       <p v-if="resultsPending" class="text-sm text-gray-500">
         Loading results…
@@ -435,7 +491,8 @@ async function logout() {
             <ResultPlots
               :result="row.original"
               :rank="row.index + 1"
-              :tidal-radius-pc="selectedCluster?.tidalRadiusPc ?? null"
+              :tidal-radius-pc="clusterTidalRadiusPc"
+              :cluster-distance-pc="clusterDistancePc"
               :isochrone="isochrone ?? []"
             />
           </template>

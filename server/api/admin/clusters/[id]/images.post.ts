@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { prettyImageLabel } from '~~/shared/utils/image-labels'
 import { clusterImages, clusters } from '../../../../db/schema'
@@ -29,10 +29,20 @@ export default defineEventHandler(async (event) => {
   const parts = await readMultipartFormData(event)
   const filePart = parts?.find(part => part.name === 'file')
   const labelPart = parts?.find(part => part.name === 'label')
+  const categoryPart = parts?.find(part => part.name === 'category')
 
   if (!filePart?.data?.length) {
     throw createError({ statusCode: 400, statusMessage: 'Image file is required' })
   }
+
+  const parsedCategory = z.enum(['cluster', 'corespray']).safeParse(
+    categoryPart?.data?.toString('utf8') || 'cluster'
+  )
+  if (!parsedCategory.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid image category' })
+  }
+
+  const category = parsedCategory.data
 
   if (!imageMimeFor(filePart.filename, filePart.type)) {
     throw createError({ statusCode: 400, statusMessage: 'Unsupported image type. Use PNG, JPEG, or WebP.' })
@@ -52,7 +62,10 @@ export default defineEventHandler(async (event) => {
   const [last] = await db
     .select({ sortOrder: clusterImages.sortOrder })
     .from(clusterImages)
-    .where(eq(clusterImages.clusterId, clusterId))
+    .where(and(
+      eq(clusterImages.clusterId, clusterId),
+      eq(clusterImages.category, category)
+    ))
     .orderBy(desc(clusterImages.sortOrder))
     .limit(1)
 
@@ -66,6 +79,7 @@ export default defineEventHandler(async (event) => {
     label,
     mimeType: saved.mimeType,
     sizeBytes: saved.sizeBytes,
+    category,
     sortOrder: (last?.sortOrder ?? -1) + 1
   }).returning()
 
@@ -78,6 +92,7 @@ export default defineEventHandler(async (event) => {
     url: `/uploads/${image.storagePath}`,
     label: image.label,
     originalName: image.originalName,
+    category: image.category,
     sortOrder: image.sortOrder
   }
 })

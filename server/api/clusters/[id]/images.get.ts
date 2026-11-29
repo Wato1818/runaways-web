@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
     url: `/uploads/${image.storagePath}`,
     label: image.label,
     originalName: image.originalName,
+    category: image.category,
     sortOrder: image.sortOrder
   }))
 })

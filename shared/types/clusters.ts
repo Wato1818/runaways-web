@@ -15,12 +15,22 @@ export interface ClusterResult extends ResultRow {
   clusterId: string
 }
 
+export type ClusterImageCategory = 'cluster' | 'corespray'
+
 export interface ClusterImage {
   id: string
   url: string
   label: string
   originalName: string
+  category: ClusterImageCategory
   sortOrder: number
+}
+
+export interface ClusterCatalogEntry {
+  catalogId: number
+  name: string
+  allNames: string | null
+  data: Record<string, string | null>
 }
 
 export interface UploadResult {
