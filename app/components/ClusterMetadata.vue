@@ -138,6 +138,8 @@ function formatValue(key: string, value: string | null) {
         </div>
       </dl>
     </details>
+
+    <DataSourceCitation class="border-t border-gray-200 pt-3 dark:border-gray-800" />
   </section>
 
   <p v-else class="border border-gray-300 rounded-xl border-dashed p-4 text-sm text-gray-500 dark:border-gray-700">

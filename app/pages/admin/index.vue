@@ -581,6 +581,7 @@ async function logout() {
         <p class="text-sm text-gray-500">
           Import clusters_data.csv (one row per cluster) to show catalog parameters for the selected cluster.
         </p>
+        <DataSourceCitation />
       </div>
 
       <label class="text-sm font-medium space-y-1">
