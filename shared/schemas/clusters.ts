@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-export const tierSchema = z.enum(['High', 'Moderate', 'Low'])
+export const tierSchema = z.enum(['High', 'Moderate', 'Reference level', 'Low'])
 
 export const clusterNameSchema = z.string().trim().min(1).max(100)
 

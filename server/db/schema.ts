@@ -57,7 +57,7 @@ export const clusterResults = pgTable('cluster_results', {
   vB: doublePrecision().notNull(),
   vRatio: doublePrecision().notNull(),
   criteriaScore: doublePrecision().notNull(),
-  tier: text({ enum: ['High', 'Moderate', 'Low'] }).notNull(),
+  tier: text({ enum: ['High', 'Moderate', 'Reference level', 'Low'] }).notNull(),
   ...timestamps
 }, t => [
   uniqueIndex('cluster_results_pair_unique').on(t.clusterId, t.starA, t.starB),
