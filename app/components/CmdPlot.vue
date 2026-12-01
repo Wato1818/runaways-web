@@ -73,7 +73,7 @@ const isochroneSegments = computed<IsochronePoint[][]>(() => {
   let previous: IsochronePoint | null = null
 
   for (const point of props.isochrone) {
-    if (previous && (Math.abs(point[0] - previous[0]) > 0.5 || Math.abs(point[1] - previous[1]) > 0.5)) {
+    if (previous && (Math.abs(point[0] - previous[0]) > 1.0 || Math.abs(point[1] - previous[1]) > 2.0)) {
       if (current.length) {
         segments.push(current)
       }

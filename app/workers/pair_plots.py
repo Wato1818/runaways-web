@@ -132,8 +132,8 @@ def _cmd_plot(payload):
 
     for point in iso:
         if previous is not None and (
-            abs(point[0] - previous[0]) > 0.5
-            or abs(point[1] - previous[1]) > 0.5
+            abs(point[0] - previous[0]) > 1.0
+            or abs(point[1] - previous[1]) > 2.0
         ):
             if current:
                 segments.append(np.asarray(current, dtype=float))
