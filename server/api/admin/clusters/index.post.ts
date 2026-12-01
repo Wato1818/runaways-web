@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
-import * as z from 'zod'
 import { clusterNameSchema } from '~~/shared/schemas/clusters'
 import { clusterResults, clusters } from '../../../db/schema'
 import { requireAdmin } from '../../../utils/auth'
+import { catalogTidalRadiusPc, findClusterCatalogEntry } from '../../../utils/cluster-catalog'
 import { parseIsochroneCsv } from '../../../utils/isochrone-csv'
 import { parseResultsCsv } from '../../../utils/results-csv'
 
@@ -20,7 +20,6 @@ export default defineEventHandler(async (event) => {
   const namePart = parts.find(part => part.name === 'name')
   const filePart = parts.find(part => part.name === 'file')
   const replacePart = parts.find(part => part.name === 'replace')
-  const tidalRadiusPart = parts.find(part => part.name === 'tidalRadiusPc')
   const isochronePart = parts.find(part => part.name === 'isochrone')
 
   if (!namePart?.data || !filePart?.data) {
@@ -36,14 +35,20 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 413, statusMessage: 'CSV file is too large (max 10 MB)' })
   }
 
-  let tidalRadiusPc: number | null = null
-  const tidalRadiusRaw = tidalRadiusPart?.data?.toString('utf8').trim() ?? ''
-  if (tidalRadiusRaw) {
-    const parsedTidalRadius = z.coerce.number().finite().positive().safeParse(tidalRadiusRaw)
-    if (!parsedTidalRadius.success) {
-      throw createError({ statusCode: 400, statusMessage: 'Invalid tidal radius' })
-    }
-    tidalRadiusPc = parsedTidalRadius.data
+  const catalogEntry = await findClusterCatalogEntry(parsedName.data)
+  if (!catalogEntry) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: `No cluster catalog entry matched "${parsedName.data}". Import clusters_data.csv from the admin dashboard.`
+    })
+  }
+
+  const tidalRadiusPc = catalogTidalRadiusPc(catalogEntry)
+  if (tidalRadiusPc === null) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: `Catalog entry "${parsedName.data}" has no valid tidal radius (rtpc).`
+    })
   }
 
   let isochrone: [number, number][] | null = null

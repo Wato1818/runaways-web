@@ -10,7 +10,6 @@ const { fetch: refreshSession } = useUserSession()
 const { data: clusters, refresh, pending: clustersPending } = await useFetch<ClusterSummary[]>('/api/clusters')
 
 const name = ref('')
-const tidalRadius = ref('')
 const replace = ref(false)
 const file = ref<File | null>(null)
 const isochroneFile = ref<File | null>(null)
@@ -373,7 +372,6 @@ async function upload() {
   try {
     const form = new FormData()
     form.append('name', clusterName)
-    form.append('tidalRadiusPc', String(tidalRadius.value ?? '').trim())
     form.append('file', selectedFile)
     if (isochroneFile.value) {
       form.append('isochrone', isochroneFile.value)
@@ -387,7 +385,6 @@ async function upload() {
 
     message.value = `${result.replaced ? 'Replaced' : 'Imported'} ${result.inserted} rows for ${result.cluster.name}.`
     name.value = ''
-    tidalRadius.value = ''
     replace.value = false
     file.value = null
     isochroneFile.value = null
@@ -508,10 +505,10 @@ async function logout() {
           <NInput v-model="name" placeholder="NGC 2682" />
         </label>
 
-        <label class="text-sm font-medium space-y-1">
-          <span>Tidal radius (pc)</span>
-          <NInput v-model="tidalRadius" type="number" step="0.01" min="0" placeholder="8.71" />
-        </label>
+        <p class="text-xs text-gray-500">
+          Tidal radius is taken automatically from the imported cluster catalog (rtpc).
+          Import clusters_data.csv if the catalog is empty.
+        </p>
 
         <label class="text-sm font-medium space-y-1">
           <span>Results CSV <span class="text-red-600">*</span></span>
